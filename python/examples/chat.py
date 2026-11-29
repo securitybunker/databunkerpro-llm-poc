@@ -22,10 +22,10 @@ SYSTEM = (
 )
 
 TURNS = [
-    "I'm handling a ticket from Alex Morgan. His phone is +1 415 555 0134 and his email is alex@example.com. "
+    "I'm handling a ticket from Alex Parker. His phone is +1 415 555 0134 and his email is alex@example.com. "
     "Draft a two-sentence callback note for the team.",
     "What number should I call, and which email should the confirmation go to?",
-    "Write a one-line SMS to Alex Morgan confirming tomorrow's 10am call.",
+    "Write a one-line SMS to Alex Parker confirming tomorrow's 10am call.",
 ]
 
 
