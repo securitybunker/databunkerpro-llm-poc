@@ -17,19 +17,19 @@ No changes to newmean-pii or Databunker Pro are needed: it uses newmean-pii's pu
 ## Architecture
 
 ```
-                      ┌──────────────────── your app ────────────────────┐
- "Call Kim Minsu"  ─► │ ① load   session file → tokens → values → Vault   │
-                      │ ② mask   newmean-pii: "Call [PERSON_1]"  ─────────┼──► LLM provider
-                      │ ④ restore "I called [PERSON_1]" → "...Kim Minsu"  │◄── ③ answer
-                      │ ⑤ save   new values → tokens; write session file  │
-                      └───────────────┬───────────────────────────────────┘
+                        ┌────────────────────── your app ───────────────────────┐
+ "Call Alex Parker"  ─► │ ① load    session file → tokens → values → Vault      │
+                        │ ② mask    newmean-pii: "Call [PERSON_1]"  ────────────┼──► LLM provider
+                        │ ④ restore "I called [PERSON_1]" → "...Alex Parker"    │◄── ③ answer
+                        │ ⑤ save    new values → tokens; write session file     │
+                        └─────────────┬─────────────────────────────────────────┘
                                       │
-                      ┌──────── Databunker Pro ─────────────────────────────┐
-                      │ tokens        7f3a2c1e-… → "Kim Minsu"  (encrypted) │
-                      │               91bc44d0-… → "010-1234-5678"          │
-                      │ session file  vault-<app>-<sha256(session)>.json    │
-                      │               [PERSON_1] → 7f3a2c1e-…  (no PII)     │
-                      └─────────────────────────────────────────────────────┘
+                        ┌─────────────┴─ Databunker Pro ────────────────────────┐
+                        │ tokens        7f3a2c1e-… → "Alex Parker"  (encrypted) │
+                        │               91bc44d0-… → "+1 415 555 0134"          │
+                        │ session file  vault-<app>-<sha256(session)>.json      │
+                        │               [PERSON_1] → 7f3a2c1e-…  (no PII)       │
+                        └───────────────────────────────────────────────────────┘
 ```
 
 ### From `[PERSON_1]` to a token
@@ -37,16 +37,16 @@ No changes to newmean-pii or Databunker Pro are needed: it uses newmean-pii's pu
 **Turn 1, new session.** `load()` finds no session file and returns an empty vault. newmean-pii masks the message:
 
 ```
-"Call Kim Minsu on 010-1234-5678"  →  "Call [PERSON_1] on [PHONE_1]"
-vault (memory):  [PERSON_1] = "Kim Minsu",  [PHONE_1] = "010-1234-5678"
+"Call Alex Parker on +1 415 555 0134"  →  "Call [PERSON_1] on [PHONE_1]"
+vault (memory):  [PERSON_1] = "Alex Parker",  [PHONE_1] = "+1 415 555 0134"
 ```
 
 `save()` sends the values the session has not tokenized yet in one `TokenCreateBulk` call (`unique: true`,
 `slidingtime: 30d`) and gets a token uuid for each:
 
 ```
-"Kim Minsu"      → 7f3a2c1e-8872-d109-780b-5bcadb96ebd0
-"010-1234-5678"  → 91bc44d0-4aeb-231c-daaf-2efd7bd2ae71
+"Alex Parker"      → 7f3a2c1e-8872-d109-780b-5bcadb96ebd0
+"+1 415 555 0134"  → 91bc44d0-4aeb-231c-daaf-2efd7bd2ae71
 ```
 
 Then it writes the session file, encrypted by Databunker Pro like any file, though it holds no PII anyway:
@@ -66,8 +66,8 @@ Then it writes the session file, encrypted by Databunker Pro like any file, thou
 ```
 
 **Turn 2, maybe on another server.** `load()` reads the session file, resolves all its tokens in one call
-(`BulkListUnlock` + `BulkListTokens`) and rebuilds the vault: `[PERSON_1]` is "Kim Minsu" again. When the user writes
-"Kim Minsu" again, newmean-pii reuses `[PERSON_1]`. Only values new in this turn are sent to `TokenCreateBulk`.
+(`BulkListUnlock` + `BulkListTokens`) and rebuilds the vault: `[PERSON_1]` is "Alex Parker" again. When the user writes
+"Alex Parker" again, newmean-pii reuses `[PERSON_1]`. Only values new in this turn are sent to `TokenCreateBulk`.
 
 Two ids, two jobs:
 
@@ -100,11 +100,11 @@ number. If the LLM still writes `[PERSON_1]`, it stays as written in the answer.
 
 ```
 session A:  [PERSON_1] → 7f3a2c1e-…  ┐
-                                     ├─ the same token, "Kim Minsu"
+                                     ├─ the same token, "Alex Parker"
 session B:  [PERSON_3] → 7f3a2c1e-…  ┘
 ```
 
-- **Placeholders are per session.** "Kim Minsu" can be `[PERSON_1]` in A and `[PERSON_3]` in B; the session file
+- **Placeholders are per session.** "Alex Parker" can be `[PERSON_1]` in A and `[PERSON_3]` in B; the session file
   maps each to the same token.
 - **One record, not one per session.** The value is stored once, which also keeps the record count down.
 - **Shared life.** Either session using the token extends it for both.
@@ -115,7 +115,7 @@ session B:  [PERSON_3] → 7f3a2c1e-…  ┘
 
 | Duplicate | What happens |
 |---|---|
-| A value repeated in the same session | newmean-pii keeps one placeholder for it, also in other spellings (`KIM MINSU`, full-width, NFD) |
+| A value repeated in the same session | newmean-pii keeps one placeholder for it, also in other spellings (`ALEX PARKER`, full-width, NFD) |
 | A value the session already tokenized | not sent to `TokenCreateBulk` again |
 | A value another session tokenized | `TokenCreateBulk` returns the existing token (`duplicates`) and restarts its expiry |
 | Identical session file content | Databunker Pro dedupes file content per user and returns the existing file. The session hash in the file keeps two sessions apart; an unchanged vault is not written again, and the store never deletes a file uuid that came back unchanged |

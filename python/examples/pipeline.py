@@ -15,8 +15,8 @@ from newmean_pii import create_redactor
 from databunker_vault import DatabunkerClient, DatabunkerVaultStore
 
 TURNS = [
-    "Please call Kim Minsu on 010-1234-5678 and email kim.minsu@example.com about order 4471.",
-    "Also send the invoice to Kim Minsu's colleague Sarah Chen at sarah.chen@example.com.",
+    "Please call Alex Parker on +1 415 555 0134 and email alex@example.com about order 4471.",
+    "Also send the invoice to Sarah Chen at sarah.chen@example.com and copy Alex Parker.",
 ]
 
 
