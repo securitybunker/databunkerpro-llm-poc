@@ -83,15 +83,15 @@ def test_new_session_loads_empty_vault(client, app):
 def test_round_trip_with_redactor(client, app, redactor):
     store = DatabunkerVaultStore(client, "chat-1", app=app)
     vault = store.load()
-    masked = redactor.redact("Call Kim Minsu on 010-1234-5678.", vault=vault).text
-    assert "Kim Minsu" not in masked and "[PERSON_1]" in masked
+    masked = redactor.redact("Call Alex Morgan on +1 415 555 0134.", vault=vault).text
+    assert "Alex Morgan" not in masked and "[PERSON_1]" in masked
     store.save(vault)
 
     # a fresh store and vault, as after a restart
     reloaded = DatabunkerVaultStore(client, "chat-1", app=app).load()
     assert reloaded.entries() == vault.entries()
-    assert redactor.redact("Has Kim Minsu replied yet?", vault=reloaded).text == "Has [PERSON_1] replied yet?"
-    assert reloaded.restore("I called [PERSON_1] on [PHONE_1].") == "I called Kim Minsu on 010-1234-5678."
+    assert redactor.redact("Has Alex Morgan replied yet?", vault=reloaded).text == "Has [PERSON_1] replied yet?"
+    assert reloaded.restore("I called [PERSON_1] on [PHONE_1].") == "I called Alex Morgan on +1 415 555 0134."
 
 
 def test_session_file_holds_tokens_not_values(client, app, name):
