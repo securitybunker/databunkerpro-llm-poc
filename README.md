@@ -49,6 +49,10 @@ vault (memory):  [PERSON_1] = "Alex Parker",  [PHONE_1] = "+1 415 555 0134"
 "+1 415 555 0134"  → 91bc44d0-4aeb-231c-daaf-2efd7bd2ae71
 ```
 
+> [!NOTE]
+> All new values of a turn are tokenized with **one** `TokenCreateBulk` request: a message with a name, a phone
+> number and an email makes one call, not three. Values the session has already tokenized are not sent again.
+
 Then it writes the session file, encrypted by Databunker Pro like any file, though it holds no PII anyway:
 
 ```json
