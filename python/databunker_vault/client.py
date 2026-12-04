@@ -73,7 +73,7 @@ class DatabunkerClient:
 
     def file_get(self, user_token: str, filename: str) -> Dict[str, Any]:
         """The newest file with this name; filedata is decoded to bytes."""
-        resp = _ok(self.api.get_file("token", user_token, filename=filename))
+        resp = _ok(self.api.get_file("token", user_token, filename=filename, full=True))
         resp["filedata"] = base64.b64decode(resp["filedata"])
         return resp
 
