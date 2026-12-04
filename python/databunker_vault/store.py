@@ -18,7 +18,7 @@ from .client import DatabunkerClient, DatabunkerError
 
 FORMAT = 2
 TAG = "pii-vault"
-TOKEN_TAG = "llm-demo"  # tag on every token this PoC creates
+TOKEN_TAG = "llm-demo"  # default tag on the tokens a store creates and reads
 
 _users: Dict[Tuple[str, str], str] = {}
 _users_lock = threading.Lock()
@@ -58,6 +58,7 @@ class DatabunkerVaultStore:
         app: str = "default",
         slidingtime: str = "30d",
         file_slidingtime: Optional[str] = None,
+        token_tag: str = TOKEN_TAG,
     ) -> None:
         if not session_id:
             raise ValueError("session_id is required")
@@ -67,6 +68,7 @@ class DatabunkerVaultStore:
         self.filename = f"vault-{self.app}-{self.session_hash}.json"
         self.slidingtime = slidingtime
         self.file_slidingtime = file_slidingtime or slidingtime
+        self.token_tag = token_tag
         #: placeholders whose token had expired or was deleted at the last load
         self.expired: List[str] = []
         self._tokens: Dict[str, str] = {}  # placeholder -> token uuid
@@ -94,7 +96,7 @@ class DatabunkerVaultStore:
             raise VaultFormatError("session file belongs to another session")
         self._fileuuid, self._saved = resp["fileuuid"], resp["filedata"]
 
-        values = self.client.tokens_get([e["token"] for e in doc["entries"]], tag=TOKEN_TAG)
+        values = self.client.tokens_get([e["token"] for e in doc["entries"]], tag=self.token_tag)
         entries = []
         for e in doc["entries"]:
             if e["token"] in values:
@@ -110,7 +112,7 @@ class DatabunkerVaultStore:
         state = vault.to_json()
         new = [e for e in state["entries"] if e["tag"] not in self._tokens]
         if new:
-            minted = self.client.token_create_bulk([e["value"] for e in new], unique=True, slidingtime=self.slidingtime, tags=[TOKEN_TAG])
+            minted = self.client.token_create_bulk([e["value"] for e in new], unique=True, slidingtime=self.slidingtime, tags=[self.token_tag])
             for e in new:
                 self._tokens[e["tag"]] = minted[e["value"]]
         data = self._encode(state)

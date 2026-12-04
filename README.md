@@ -170,6 +170,8 @@ store.delete()                                         # when the conversation i
   `pii-vault-<app>`) that owns its session files. It is created on first use and its token is cached in memory.
 - **File name.** `vault-<app>-<sha256(session_id)>.json`: any session id fits, and the id itself is not kept in the
   file metadata.
+- **Token tag.** A store tags the tokens it creates `llm-demo` and reads back only tokens with that tag;
+  `token_tag=` changes it. The tests use `llm-test`, so they never share tokens with the pipeline demo.
 - **Permissions.** Resolving tokens uses `BulkListUnlock` + `BulkListTokens`, which needs bulk-read access.
 
 ## Limits
