@@ -1,5 +1,4 @@
-"""Prints every stage of the pipeline: original text, detected PII, masked text, LLM answer, index file and Databunker tokens,
-then every token tagged llm-demo.
+"""Prints every stage of the pipeline: original text, detected PII, masked text, LLM answer, index file and Databunker tokens.
 
     python examples/pipeline.py                # Claude if ANTHROPIC_API_KEY is set, else an emulated LLM response
     python examples/pipeline.py --llm claude   # always Claude
@@ -30,9 +29,20 @@ def when(ts):
     return time.strftime("%Y-%m-%d %H:%M:%S", time.localtime(ts)) if ts else "-"
 
 
-def show_tokens(client, entries, started):
+def tagged_tokens(client, page=100):
+    """Every token tagged TOKEN_TAG, by uuid, read page by page with BulkListTokensByTag."""
     unlock = client.api.bulk_list_unlock()["unlockuuid"]
-    rows = {r["tokenuuid"]: r for r in client.api.bulk_list_tokens(unlock, [e["token"] for e in entries]).get("rows") or []}
+    rows, offset = {}, 0
+    while True:
+        batch = client.api.bulk_list_tokens_by_tag(unlock, TOKEN_TAG, offset, page).get("rows") or []
+        rows.update((r["tokenuuid"], r) for r in batch)
+        if len(batch) < page:
+            return rows
+        offset += page
+
+
+def show_tokens(client, entries, started):
+    rows = tagged_tokens(client)
     for e in entries:
         r = rows.get(e["token"])
         if r is None:
@@ -42,17 +52,6 @@ def show_tokens(client, entries, started):
         print(f"  {e['tag']:<12} {r['tokenuuid']}  {r['record']!r}{reused}")
         print(f"  {'':<12} sliding {r.get('slidingtime', 0) // 86400} days, "
               f"created {when(r.get('creationtime'))}, last used {when(r.get('lastusedtime'))}")
-
-
-def show_tagged(client, session_tokens, limit=20):
-    """First page of BulkListTokensByTag: every token the PoC created, from any session."""
-    unlock = client.api.bulk_list_unlock()["unlockuuid"]
-    resp = client.api.bulk_list_tokens_by_tag(unlock, TOKEN_TAG, 0, limit)
-    rows = resp.get("rows") or []
-    print(f"  {resp.get('total', len(rows))} tokens tagged {TOKEN_TAG!r}, showing {len(rows)}:")
-    for r in rows:
-        mark = "  ← this session" if r["tokenuuid"] in session_tokens else ""
-        print(f"  {r['tokenuuid']}  {r['record']!r}{mark}")
 
 
 def main():
@@ -101,12 +100,8 @@ def main():
         section(f"5. index file in Databunker ({store.filename[:40]}...)")
         print(json.dumps(index, indent=2))
 
-        section("6. tokens in Databunker")
+        section(f"6. all tokens tagged {TOKEN_TAG!r} (BulkListTokensByTag)")
         show_tokens(client, index["entries"], started)
-
-    print(f"\n{'═' * 78}")
-    section(f"7. all tokens tagged {TOKEN_TAG!r} (BulkListTokensByTag)")
-    show_tagged(client, {e["token"] for e in index["entries"]})
 
     if not args.keep:
         store.delete()
