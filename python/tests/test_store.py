@@ -9,6 +9,12 @@ from newmean_pii import Vault, create_redactor
 from databunker_vault import DatabunkerClient, DatabunkerError, DatabunkerVaultStore, VaultFormatError, service_user_token
 from databunker_vault import store as store_mod
 
+TEST_TAG = "llm-test"  # keeps test tokens apart from the pipeline demo's llm-demo tokens
+
+
+def Store(*args, **kwargs):
+    return DatabunkerVaultStore(*args, token_tag=TEST_TAG, **kwargs)
+
 
 @pytest.fixture(scope="session")
 def client():
@@ -76,26 +82,26 @@ def test_service_user_create_race():
 
 
 def test_new_session_loads_empty_vault(client, app):
-    vault = DatabunkerVaultStore(client, "s1", app=app).load()
+    vault = Store(client, "s1", app=app).load()
     assert len(vault) == 0
 
 
 def test_round_trip_with_redactor(client, app, redactor):
-    store = DatabunkerVaultStore(client, "chat-1", app=app)
+    store = Store(client, "chat-1", app=app)
     vault = store.load()
-    masked = redactor.redact("Call Alex Parker on +1 415 555 0134.", vault=vault).text
-    assert "Alex Parker" not in masked and "[PERSON_1]" in masked
+    masked = redactor.redact("Call Maria Lopez on +1 212 555 0187.", vault=vault).text
+    assert "Maria Lopez" not in masked and "[PERSON_1]" in masked
     store.save(vault)
 
     # a fresh store and vault, as after a restart
-    reloaded = DatabunkerVaultStore(client, "chat-1", app=app).load()
+    reloaded = Store(client, "chat-1", app=app).load()
     assert reloaded.entries() == vault.entries()
-    assert redactor.redact("Has Alex Parker replied yet?", vault=reloaded).text == "Has [PERSON_1] replied yet?"
-    assert reloaded.restore("I called [PERSON_1] on [PHONE_1].") == "I called Alex Parker on +1 415 555 0134."
+    assert redactor.redact("Has Maria Lopez replied yet?", vault=reloaded).text == "Has [PERSON_1] replied yet?"
+    assert reloaded.restore("I called [PERSON_1] on [PHONE_1].") == "I called Maria Lopez on +1 212 555 0187."
 
 
 def test_session_file_holds_tokens_not_values(client, app, name):
-    store = DatabunkerVaultStore(client, "s", app=app)
+    store = Store(client, "s", app=app)
     vault = store.load()
     vault.tag("PERSON", name)
     store.save(vault)
@@ -104,23 +110,23 @@ def test_session_file_holds_tokens_not_values(client, app, name):
     (entry,) = json.loads(raw)["entries"]
     assert entry["tag"] == "[PERSON_1]"
     assert client.tokens_get([entry["token"]]) == {entry["token"]: name}
-    assert "llm-demo" in client.api.get_token(entry["token"])["tags"]
+    assert client.api.get_token(entry["token"])["tags"] == [TEST_TAG]
 
 
 def test_tokens_get_filters_by_tag(client, name):
-    tagged = client.token_create_bulk([name], tags=["llm-demo"])[name]
+    tagged = client.token_create_bulk([name], tags=[TEST_TAG])[name]
     plain = client.token_create_bulk([f"plain {name}"])[f"plain {name}"]
-    assert client.tokens_get([tagged, plain], tag="llm-demo") == {tagged: name}
+    assert client.tokens_get([tagged, plain], tag=TEST_TAG) == {tagged: name}
     assert set(client.tokens_get([tagged, plain])) == {tagged, plain}
 
 
 def test_same_value_in_two_sessions_shares_one_token(client, app, name):
-    a = DatabunkerVaultStore(client, "a", app=app)
+    a = Store(client, "a", app=app)
     va = a.load()
     va.tag("PERSON", name)
     a.save(va)
 
-    b = DatabunkerVaultStore(client, "b", app=app)
+    b = Store(client, "b", app=app)
     vb = b.load()
     vb.tag("PERSON", f"Other {name}")
     assert vb.tag("PERSON", name) == "[PERSON_2]"  # placeholders are per session
@@ -132,29 +138,29 @@ def test_same_value_in_two_sessions_shares_one_token(client, app, name):
 
     # closing one session leaves the shared token to the other
     a.delete()
-    assert DatabunkerVaultStore(client, "b", app=app).load().restore("[PERSON_2]") == name
+    assert Store(client, "b", app=app).load().restore("[PERSON_2]") == name
 
 
 def test_save_replaces_previous_file(client, app, name):
-    store = DatabunkerVaultStore(client, "s", app=app)
+    store = Store(client, "s", app=app)
     vault = store.load()
     vault.tag("PERSON", name)
     store.save(vault)
     vault.tag("EMAIL", f"{uuid.uuid4().hex[:6]}@example.com")
     store.save(vault)
     assert len(files_named(client, store)) == 1
-    assert len(DatabunkerVaultStore(client, "s", app=app).load()) == 2
+    assert len(Store(client, "s", app=app).load()) == 2
 
 
 def test_unchanged_vault_is_not_rewritten_or_lost(client, app, name):
-    store = DatabunkerVaultStore(client, "s", app=app)
+    store = Store(client, "s", app=app)
     vault = store.load()
     vault.tag("PERSON", name)
     store.save(vault)
     first = files_named(client, store)[0]["fileuuid"]
 
     # reload in a new store and save without changes: Databunker would return the same file
-    again = DatabunkerVaultStore(client, "s", app=app)
+    again = Store(client, "s", app=app)
     v2 = again.load()
     again.save(v2)
     v2.tag("PHONE", f"+1 415-555-{uuid.uuid4().int % 10000:04d}")
@@ -162,11 +168,11 @@ def test_unchanged_vault_is_not_rewritten_or_lost(client, app, name):
     again.save(v2)
     names = files_named(client, store)
     assert len(names) == 1 and names[0]["fileuuid"] != first
-    assert len(DatabunkerVaultStore(client, "s", app=app).load()) == 2
+    assert len(Store(client, "s", app=app).load()) == 2
 
 
 def test_two_empty_sessions_do_not_collide(client, app):
-    a, b = DatabunkerVaultStore(client, "a", app=app), DatabunkerVaultStore(client, "b", app=app)
+    a, b = Store(client, "a", app=app), Store(client, "b", app=app)
     a.save(Vault())
     b.save(Vault())
     assert len(files_named(client, a)) == 1 and len(files_named(client, b)) == 1
@@ -174,7 +180,7 @@ def test_two_empty_sessions_do_not_collide(client, app):
 
 
 def test_file_of_other_session_is_rejected(client, app):
-    store = DatabunkerVaultStore(client, "mine", app=app)
+    store = Store(client, "mine", app=app)
     doc = {"format": 2, "session": "someone-else", "entries": []}
     client.file_create(store.user_token, store.filename, json.dumps(doc).encode(), tags=["pii-vault"])
     with pytest.raises(VaultFormatError):
@@ -182,31 +188,31 @@ def test_file_of_other_session_is_rejected(client, app):
 
 
 def test_load_extends_token_life(client, app, name):
-    store = DatabunkerVaultStore(client, "s", app=app, slidingtime="3s", file_slidingtime="1h")
+    store = Store(client, "s", app=app, slidingtime="3s", file_slidingtime="1h")
     vault = store.load()
     vault.tag("PERSON", name)
     store.save(vault)
     for _ in range(3):  # 6 s in all, past the 3 s window, but each load restarts it
         time.sleep(2)
-        assert DatabunkerVaultStore(client, "s", app=app).load().restore("[PERSON_1]") == name
+        assert Store(client, "s", app=app).load().restore("[PERSON_1]") == name
 
 
 def test_expired_token_is_dropped_and_its_number_not_reused(client, app, name):
-    store = DatabunkerVaultStore(client, "s", app=app, slidingtime="2s", file_slidingtime="1h")
+    store = Store(client, "s", app=app, slidingtime="2s", file_slidingtime="1h")
     vault = store.load()
     vault.tag("PERSON", name)
     store.save(vault)
     time.sleep(4)
-    later = DatabunkerVaultStore(client, "s", app=app)
+    later = Store(client, "s", app=app)
     v = later.load()
     assert later.expired == ["[PERSON_1]"] and len(v) == 0
     assert v.tag("PERSON", f"New {name}") == "[PERSON_2]"
 
 
 def test_delete_removes_session(client, app, name):
-    store = DatabunkerVaultStore(client, "s", app=app)
+    store = Store(client, "s", app=app)
     vault = store.load()
     vault.tag("PERSON", name)
     store.save(vault)
     assert store.delete() == 1
-    assert len(DatabunkerVaultStore(client, "s", app=app).load()) == 0
+    assert len(Store(client, "s", app=app).load()) == 0
