@@ -107,6 +107,13 @@ def test_session_file_holds_tokens_not_values(client, app, name):
     assert "llm-demo" in client.api.get_token(entry["token"])["tags"]
 
 
+def test_tokens_get_filters_by_tag(client, name):
+    tagged = client.token_create_bulk([name], tags=["llm-demo"])[name]
+    plain = client.token_create_bulk([f"plain {name}"])[f"plain {name}"]
+    assert client.tokens_get([tagged, plain], tag="llm-demo") == {tagged: name}
+    assert set(client.tokens_get([tagged, plain])) == {tagged, plain}
+
+
 def test_same_value_in_two_sessions_shares_one_token(client, app, name):
     a = DatabunkerVaultStore(client, "a", app=app)
     va = a.load()

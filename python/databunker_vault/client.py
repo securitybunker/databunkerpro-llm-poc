@@ -54,13 +54,14 @@ class DatabunkerClient:
             raise DatabunkerError(500, f"TokenCreateBulk: {resp['summary']['errors']} records failed")
         return {r["record"]: r["tokenuuid"] for r in (resp.get("created") or []) + (resp.get("duplicates") or [])}
 
-    def tokens_get(self, tokens: List[str]) -> Dict[str, str]:
-        """token uuid -> value; expired or unknown tokens are left out. Reading a token extends its sliding expiry."""
+    def tokens_get(self, tokens: List[str], *, tag: Optional[str] = None) -> Dict[str, str]:
+        """token uuid -> value; expired, unknown or (with tag) untagged tokens are left out. Reading extends expiry."""
         if not tokens:
             return {}
         unlock = _ok(self.api.bulk_list_unlock())["unlockuuid"]
         rows = _ok(self.api.bulk_list_tokens(unlock, list(tokens))).get("rows") or []
-        return {r["tokenuuid"]: r["record"] for r in rows}
+        # BulkListTokens has no tag filter, so it is applied to the returned rows
+        return {r["tokenuuid"]: r["record"] for r in rows if tag is None or tag in (r.get("tags") or [])}
 
     # Files (content travels base64-encoded; Databunker encrypts it at rest)
 

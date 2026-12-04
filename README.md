@@ -70,8 +70,8 @@ Then it writes the session file, encrypted by Databunker Pro like any file, thou
 ```
 
 **Turn 2, maybe on another server.** `load()` reads the session file, resolves all its tokens in one call
-(`BulkListUnlock` + `BulkListTokens`) and rebuilds the vault: `[PERSON_1]` is "Alex Parker" again. When the user writes
-"Alex Parker" again, newmean-pii reuses `[PERSON_1]`. Only values new in this turn are sent to `TokenCreateBulk`.
+(`BulkListUnlock` + `BulkListTokens`), keeps only tokens tagged `llm-demo`, and rebuilds the vault: `[PERSON_1]` is
+"Alex Parker" again. When the user writes "Alex Parker" again, newmean-pii reuses `[PERSON_1]`. Only values new in this turn are sent to `TokenCreateBulk`.
 
 Two ids, two jobs:
 

@@ -94,7 +94,7 @@ class DatabunkerVaultStore:
             raise VaultFormatError("session file belongs to another session")
         self._fileuuid, self._saved = resp["fileuuid"], resp["filedata"]
 
-        values = self.client.tokens_get([e["token"] for e in doc["entries"]])
+        values = self.client.tokens_get([e["token"] for e in doc["entries"]], tag=TOKEN_TAG)
         entries = []
         for e in doc["entries"]:
             if e["token"] in values:
