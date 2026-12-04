@@ -42,7 +42,7 @@ vault (memory):  [PERSON_1] = "Alex Parker",  [PHONE_1] = "+1 415 555 0134"
 ```
 
 `save()` sends the values the session has not tokenized yet in one `TokenCreateBulk` call (`unique: true`,
-`slidingtime: 30d`) and gets a token uuid for each:
+`slidingtime: 30d`, `tags: ["llm-demo"]`) and gets a token uuid for each:
 
 ```
 "Alex Parker"      → 7f3a2c1e-8872-d109-780b-5bcadb96ebd0
@@ -70,8 +70,8 @@ Then it writes the session file, encrypted by Databunker Pro like any file, thou
 ```
 
 **Turn 2, maybe on another server.** `load()` reads the session file, resolves all its tokens in one call
-(`BulkListUnlock` + `BulkListTokens`) and rebuilds the vault: `[PERSON_1]` is "Alex Parker" again. When the user writes
-"Alex Parker" again, newmean-pii reuses `[PERSON_1]`. Only values new in this turn are sent to `TokenCreateBulk`.
+(`BulkListUnlock` + `BulkListTokens`), keeps only tokens tagged `llm-demo`, and rebuilds the vault: `[PERSON_1]` is
+"Alex Parker" again. When the user writes "Alex Parker" again, newmean-pii reuses `[PERSON_1]`. Only values new in this turn are sent to `TokenCreateBulk`.
 
 Two ids, two jobs:
 
@@ -133,7 +133,7 @@ cd python
 pip install -e ".[example,test]"
 
 python examples/chat.py                # Claude if ANTHROPIC_API_KEY is set, else an emulated LLM response
-python examples/pipeline.py            # every stage: original, PII, masked, LLM answer, index, tokens
+python examples/pipeline.py            # every stage: original, PII, masked, LLM answer, index, tokens, tagged tokens
 python examples/pipeline.py --llm emulated   # no model is called: the reply repeats the placeholders it got
 pytest -q                              # integration tests against the demo instance
 ```

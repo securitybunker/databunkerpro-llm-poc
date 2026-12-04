@@ -18,6 +18,7 @@ from .client import DatabunkerClient, DatabunkerError
 
 FORMAT = 2
 TAG = "pii-vault"
+TOKEN_TAG = "llm-demo"  # tag on every token this PoC creates
 
 _users: Dict[Tuple[str, str], str] = {}
 _users_lock = threading.Lock()
@@ -93,7 +94,7 @@ class DatabunkerVaultStore:
             raise VaultFormatError("session file belongs to another session")
         self._fileuuid, self._saved = resp["fileuuid"], resp["filedata"]
 
-        values = self.client.tokens_get([e["token"] for e in doc["entries"]])
+        values = self.client.tokens_get([e["token"] for e in doc["entries"]], tag=TOKEN_TAG)
         entries = []
         for e in doc["entries"]:
             if e["token"] in values:
@@ -109,7 +110,7 @@ class DatabunkerVaultStore:
         state = vault.to_json()
         new = [e for e in state["entries"] if e["tag"] not in self._tokens]
         if new:
-            minted = self.client.token_create_bulk([e["value"] for e in new], unique=True, slidingtime=self.slidingtime)
+            minted = self.client.token_create_bulk([e["value"] for e in new], unique=True, slidingtime=self.slidingtime, tags=[TOKEN_TAG])
             for e in new:
                 self._tokens[e["tag"]] = minted[e["value"]]
         data = self._encode(state)
