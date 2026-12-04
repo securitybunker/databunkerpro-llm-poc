@@ -42,7 +42,7 @@ vault (memory):  [PERSON_1] = "Alex Parker",  [PHONE_1] = "+1 415 555 0134"
 ```
 
 `save()` sends the values the session has not tokenized yet in one `TokenCreateBulk` call (`unique: true`,
-`slidingtime: 30d`) and gets a token uuid for each:
+`slidingtime: 30d`, `tags: ["llm-demo"]`) and gets a token uuid for each:
 
 ```
 "Alex Parker"      → 7f3a2c1e-8872-d109-780b-5bcadb96ebd0

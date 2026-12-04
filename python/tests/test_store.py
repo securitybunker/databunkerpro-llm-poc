@@ -104,6 +104,7 @@ def test_session_file_holds_tokens_not_values(client, app, name):
     (entry,) = json.loads(raw)["entries"]
     assert entry["tag"] == "[PERSON_1]"
     assert client.tokens_get([entry["token"]]) == {entry["token"]: name}
+    assert "llm-demo" in client.api.get_token(entry["token"])["tags"]
 
 
 def test_same_value_in_two_sessions_shares_one_token(client, app, name):

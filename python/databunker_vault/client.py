@@ -42,9 +42,11 @@ class DatabunkerClient:
 
     # Tokens
 
-    def token_create_bulk(self, values: List[str], *, unique: bool = True, slidingtime: Optional[str] = None) -> Dict[str, str]:
+    def token_create_bulk(self, values: List[str], *, unique: bool = True, slidingtime: Optional[str] = None, tags=()) -> Dict[str, str]:
         """value -> token uuid. With unique, a value already stored keeps its token and its expiry restarts."""
         options: Dict[str, Any] = {"unique": unique}
+        if tags:
+            options["tags"] = list(tags)
         if slidingtime:
             options["slidingtime"] = slidingtime
         resp = _ok(self.api.create_tokens_bulk([{"tokentype": "string", "record": v} for v in values], options))
