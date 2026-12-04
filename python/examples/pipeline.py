@@ -1,4 +1,5 @@
-"""Prints every stage of the pipeline: original text, detected PII, masked text, LLM answer, index file and Databunker tokens.
+"""Prints every stage of the pipeline: original text, detected PII, masked text, LLM answer, index file and Databunker tokens,
+then every token tagged llm-demo.
 
     python examples/pipeline.py                # Claude if ANTHROPIC_API_KEY is set, else an emulated LLM response
     python examples/pipeline.py --llm claude   # always Claude
@@ -13,6 +14,7 @@ from chat import EMULATED_NOTE, pick_llm
 from newmean_pii import create_redactor
 
 from databunker_vault import DatabunkerClient, DatabunkerVaultStore
+from databunker_vault.store import TOKEN_TAG
 
 TURNS = [
     "Please call Alex Parker on +1 415 555 0134 and email alex@example.com about order 4471.",
@@ -40,6 +42,17 @@ def show_tokens(client, entries, started):
         print(f"  {e['tag']:<12} {r['tokenuuid']}  {r['record']!r}{reused}")
         print(f"  {'':<12} sliding {r.get('slidingtime', 0) // 86400} days, "
               f"created {when(r.get('creationtime'))}, last used {when(r.get('lastusedtime'))}")
+
+
+def show_tagged(client, session_tokens, limit=20):
+    """First page of BulkListTokensByTag: every token the PoC created, from any session."""
+    unlock = client.api.bulk_list_unlock()["unlockuuid"]
+    resp = client.api.bulk_list_tokens_by_tag(unlock, TOKEN_TAG, 0, limit)
+    rows = resp.get("rows") or []
+    print(f"  {resp.get('total', len(rows))} tokens tagged {TOKEN_TAG!r}, showing {len(rows)}:")
+    for r in rows:
+        mark = "  ← this session" if r["tokenuuid"] in session_tokens else ""
+        print(f"  {r['tokenuuid']}  {r['record']!r}{mark}")
 
 
 def main():
@@ -90,6 +103,10 @@ def main():
 
         section("6. tokens in Databunker")
         show_tokens(client, index["entries"], started)
+
+    print(f"\n{'═' * 78}")
+    section(f"7. all tokens tagged {TOKEN_TAG!r} (BulkListTokensByTag)")
+    show_tagged(client, {e["token"] for e in index["entries"]})
 
     if not args.keep:
         store.delete()
